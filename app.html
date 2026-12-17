@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dodgers Catch</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #f7f3e8;
+            color: #1d2b4f;
+            font-family: Georgia, "Times New Roman", serif;
+            text-align: center;
+        }
+
+        .topbar {
+            background-color: #005a9c;
+            padding: 12px;
+        }
+
+        .topbar a {
+            color: #ffffff;
+            font-family: Arial, Helvetica, sans-serif;
+            font-weight: bold;
+            text-decoration: none;
+        }
+
+        h1 {
+            color: #005a9c;
+            margin: 20px 0 4px;
+        }
+
+        .instructions {
+            margin: 0 20px 14px;
+        }
+
+        .scoreboard {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            font-family: Arial, Helvetica, sans-serif;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .scoreboard span {
+            color: #c8102e;
+        }
+
+        canvas {
+            width: 95%;
+            max-width: 800px;
+            border: 6px solid #005a9c;
+            border-radius: 12px;
+            cursor: none;
+            touch-action: none;
+        }
+
+        button {
+            margin: 14px 0 30px;
+            padding: 12px 28px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #ffffff;
+            background-color: #c8102e;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #a00d25;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="topbar">
+        <a href="scratch.html">&larr; Back to My Baseball Page</a>
+    </div>
+
+    <h1>Dodgers Catch</h1>
+    <p class="instructions">Move your glove with the mouse (or the arrow keys, or your finger) and catch the baseball before it hits the ground. Three missed balls and you're out!</p>
+
+    <div class="scoreboard">
+        <div>Catches: <span id="score">0</span></div>
+        <div>Outs: <span id="outs">0</span> / 3</div>
+        <div>Best: <span id="best">0</span></div>
+    </div>
+
+    <canvas id="game" width="800" height="500"></canvas>
+    <br>
+    <button id="startButton">Play Ball!</button>
+
+    <script>
+        // ===== EASY SETTINGS: change these to make the game your own =====
+        const SETTINGS = {
+            startSpeed: 5,          // how fast the ball starts
+            speedUp: 1.05,          // how much faster it gets after every catch
+            maxSpeed: 16,           // the fastest the ball can go
+            gloveWidth: 120,        // how wide the glove is
+            outsAllowed: 3,         // missed balls before the game ends
+            skyColor: "#0b2a52",
+            grassColor: "#2e7d32",
+            gloveColor: "#8b4513"
+        };
+
+        // Messages that pop up when you reach a number of catches
+        const MILESTONES = {
+            5: "Nice catch!",
+            10: "Web Gem!",
+            15: "Highlight reel!",
+            20: "Gold Glove!",
+            30: "Hall of Famer!"
+        };
+
+        // Messages for when the game ends
+        const GAME_OVER_MESSAGES = [
+            "Strike three! You're out!",
+            "That's the ballgame!",
+            "Game over. There's always next season!"
+        ];
+        // ==================================================================
+
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+        const W = canvas.width;
+        const H = canvas.height;
+        const GROUND = H - 50;          // where the grass starts
+        const GLOVE_Y = GROUND - 18;    // top of the glove
+
+        let ball, gloveX, score, outs, best, playing, message, messageTimer, waiting, spin;
+        const keys = { left: false, right: false };
+
+        // Load the best score saved in this browser
+        try {
+            best = Number(localStorage.getItem("dodgersCatchBest")) || 0;
+        } catch (e) {
+            best = 0;
+        }
+        document.getElementById("best").textContent = best;
+
+        function newBall() {
+            // Start the ball near the top, flying in a random direction
+            const angle = (Math.random() * 0.8 + 0.3) * Math.PI / 2;
+            const direction = Math.random() < 0.5 ? -1 : 1;
+            const speed = ball ? Math.max(SETTINGS.startSpeed, ball.speed * 0.85) : SETTINGS.startSpeed;
+            ball = {
+                x: 100 + Math.random() * (W - 200),
+                y: 60,
+                speed: speed,
+                vx: Math.cos(angle) * speed * direction,
+                vy: Math.sin(angle) * speed,
+                r: 13
+            };
+        }
+
+        function startGame() {
+            score = 0;
+            outs = 0;
+            ball = null;
+            spin = 0;
+            gloveX = W / 2;
+            message = "Play ball!";
+            messageTimer = 60;
+            waiting = 0;
+            playing = true;
+            newBall();
+            updateScoreboard();
+            document.getElementById("startButton").textContent = "Restart";
+        }
+
+        function updateScoreboard() {
+            document.getElementById("score").textContent = score;
+            document.getElementById("outs").textContent = outs;
+            document.getElementById("best").textContent = best;
+        }
+
+        function setSpeed(newSpeed) {
+            const ratio = newSpeed / ball.speed;
+            ball.vx *= ratio;
+            ball.vy *= ratio;
+            ball.speed = newSpeed;
+        }
+
+        function update() {
+            // Move the glove with the arrow keys
+            if (keys.left) gloveX -= 10;
+            if (keys.right) gloveX += 10;
+            gloveX = Math.max(SETTINGS.gloveWidth / 2, Math.min(W - SETTINGS.gloveWidth / 2, gloveX));
+
+            if (!playing) return;
+
+            // Short pause after a missed ball
+            if (waiting > 0) {
+                waiting--;
+                if (waiting === 0) newBall();
+                return;
+            }
+
+            ball.x += ball.vx;
+            ball.y += ball.vy;
+            spin += ball.vx * 0.03;
+
+            // Bounce off the side walls
+            if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx = Math.abs(ball.vx); }
+            if (ball.x + ball.r > W) { ball.x = W - ball.r; ball.vx = -Math.abs(ball.vx); }
+
+            // Bounce off the top, with a random twist so it flies somewhere new
+            if (ball.y - ball.r < 0) {
+                ball.y = ball.r;
+                const angle = (Math.random() * 0.7 + 0.25) * Math.PI / 2;
+                const direction = Math.random() < 0.5 ? -1 : 1;
+                ball.vx = Math.cos(angle) * ball.speed * direction;
+                ball.vy = Math.sin(angle) * ball.speed;
+            }
+
+            // Did the glove catch it?
+            const half = SETTINGS.gloveWidth / 2;
+            if (ball.vy > 0 &&
+                ball.y + ball.r >= GLOVE_Y &&
+                ball.y + ball.r <= GLOVE_Y + 24 &&
+                ball.x > gloveX - half - ball.r &&
+                ball.x < gloveX + half + ball.r) {
+
+                // Where it hit the glove changes which way it flies
+                const hitSpot = (ball.x - gloveX) / half;
+                const angle = hitSpot * 1.0 + (Math.random() - 0.5) * 0.4;
+                score++;
+                setSpeed(Math.min(SETTINGS.maxSpeed, ball.speed * SETTINGS.speedUp));
+                ball.vx = Math.sin(angle) * ball.speed;
+                ball.vy = -Math.abs(Math.cos(angle) * ball.speed);
+                ball.y = GLOVE_Y - ball.r;
+
+                if (MILESTONES[score]) {
+                    message = MILESTONES[score];
+                    messageTimer = 90;
+                }
+                if (score > best) {
+                    best = score;
+                    try { localStorage.setItem("dodgersCatchBest", best); } catch (e) {}
+                }
+                updateScoreboard();
+            }
+
+            // Missed it: the ball hits the ground
+            if (ball.y - ball.r > GROUND) {
+                outs++;
+                updateScoreboard();
+                if (outs >= SETTINGS.outsAllowed) {
+                    playing = false;
+                    message = GAME_OVER_MESSAGES[Math.floor(Math.random() * GAME_OVER_MESSAGES.length)];
+                    messageTimer = Infinity;
+                } else {
+                    message = "Dropped it! Out number " + outs;
+                    messageTimer = 60;
+                    waiting = 45;
+                }
+            }
+
+            if (messageTimer !== Infinity && messageTimer > 0) messageTimer--;
+        }
+
+        function drawField() {
+            ctx.fillStyle = SETTINGS.skyColor;
+            ctx.fillRect(0, 0, W, H);
+
+            // Stadium lights
+            ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+            for (let i = 0; i < 6; i++) {
+                ctx.beginPath();
+                ctx.arc(80 + i * 128, 30, 18, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Grass with mowing stripes
+            for (let i = 0; i < 10; i++) {
+                ctx.fillStyle = i % 2 === 0 ? SETTINGS.grassColor : "#388e3c";
+                ctx.fillRect(i * (W / 10), GROUND, W / 10, H - GROUND);
+            }
+            ctx.fillStyle = "#c2a67a";
+            ctx.fillRect(0, GROUND, W, 6);
+        }
+
+        function drawBaseball(x, y, r) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(spin);
+
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(0, 0, r, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Red stitches
+            ctx.strokeStyle = "#c8102e";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(-r * 1.25, 0, r * 0.85, -0.7, 0.7);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(r * 1.25, 0, r * 0.85, Math.PI - 0.7, Math.PI + 0.7);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawGlove() {
+            const half = SETTINGS.gloveWidth / 2;
+            ctx.fillStyle = SETTINGS.gloveColor;
+            ctx.beginPath();
+            ctx.ellipse(gloveX, GLOVE_Y + 12, half, 16, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // The pocket of the glove
+            ctx.fillStyle = "#a0522d";
+            ctx.beginPath();
+            ctx.ellipse(gloveX, GLOVE_Y + 9, half * 0.55, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Laces
+            ctx.strokeStyle = "#f5deb3";
+            ctx.lineWidth = 2;
+            for (let i = -2; i <= 2; i++) {
+                ctx.beginPath();
+                ctx.moveTo(gloveX + i * half * 0.35, GLOVE_Y);
+                ctx.lineTo(gloveX + i * half * 0.35, GLOVE_Y + 6);
+                ctx.stroke();
+            }
+        }
+
+        function drawMessage() {
+            if (!message || messageTimer <= 0) return;
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 40px Georgia, serif";
+            ctx.textAlign = "center";
+            ctx.fillText(message, W / 2, H / 2 - 20);
+            if (!playing && score !== undefined) {
+                ctx.font = "24px Georgia, serif";
+                ctx.fillText("You made " + score + " catches. Press Restart to play again.", W / 2, H / 2 + 25);
+            }
+        }
+
+        function draw() {
+            drawField();
+            if (playing && waiting === 0) drawBaseball(ball.x, ball.y, ball.r);
+            drawGlove();
+            if (playing || message) {
+                drawMessage();
+            } else {
+                ctx.fillStyle = "#ffffff";
+                ctx.font = "bold 36px Georgia, serif";
+                ctx.textAlign = "center";
+                ctx.fillText("Press Play Ball! to start", W / 2, H / 2);
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        // Move the glove with the mouse or a finger
+        function moveGlove(clientX) {
+            const rect = canvas.getBoundingClientRect();
+            gloveX = (clientX - rect.left) * (W / rect.width);
+        }
+        canvas.addEventListener("mousemove", e => moveGlove(e.clientX));
+        canvas.addEventListener("touchmove", e => {
+            moveGlove(e.touches[0].clientX);
+            e.preventDefault();
+        }, { passive: false });
+
+        // Move the glove with the arrow keys
+        document.addEventListener("keydown", e => {
+            if (e.key === "ArrowLeft") keys.left = true;
+            if (e.key === "ArrowRight") keys.right = true;
+        });
+        document.addEventListener("keyup", e => {
+            if (e.key === "ArrowLeft") keys.left = false;
+            if (e.key === "ArrowRight") keys.right = false;
+        });
+
+        document.getElementById("startButton").addEventListener("click", startGame);
+
+        gloveX = W / 2;
+        playing = false;
+        loop();
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,118 @@
+/* Whole page: cream background like a new baseball */
+body {
+    background-color: #f7f3e8;
+    color: #1d2b4f;
+    font-family: Georgia, "Times New Roman", serif;
+    line-height: 1.6;
+    margin: 0;
+}
+
+/* Navigation bar across the top */
+.nav {
+    background-color: #1d2b4f;
+    padding: 14px;
+    text-align: center;
+}
+
+.nav a {
+    color: #ffffff;
+    font-family: Arial, Helvetica, sans-serif;
+    font-weight: bold;
+    text-decoration: none;
+    margin: 0 12px;
+}
+
+.nav a:hover {
+    color: #f2b8c0;
+}
+
+/* Big title area */
+.header {
+    text-align: center;
+    padding: 40px 20px 10px;
+}
+
+h1 {
+    color: #c8102e;
+    font-size: 44px;
+    margin-bottom: 0;
+}
+
+.tagline {
+    font-style: italic;
+    font-size: 20px;
+    margin-top: 6px;
+}
+
+/* Section headings with red "stitching" underneath */
+h2 {
+    color: #1d2b4f;
+    border-bottom: 3px dashed #c8102e;
+    padding-bottom: 6px;
+}
+
+/* White content cards, centered on the page */
+.content {
+    background-color: #ffffff;
+    width: 70%;
+    max-width: 900px;
+    margin: 30px auto;
+    padding: 20px 35px;
+    border-radius: 10px;
+    border-left: 8px solid #c8102e;
+}
+
+.content img {
+    display: block;
+    max-width: 100%;
+    margin: 20px auto;
+    border-radius: 8px;
+}
+
+/* Nested list spacing */
+ol li {
+    font-weight: bold;
+    margin-top: 10px;
+}
+
+ol ul li {
+    font-weight: normal;
+    margin-top: 2px;
+}
+
+/* Keeps the YouTube video and Tableau graph inside the card */
+.video-box iframe {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+}
+
+.tableau-box {
+    overflow-x: auto;
+    margin-bottom: 20px;
+}
+
+/* Footer */
+.footer {
+    text-align: center;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.footer a {
+    color: #c8102e;
+    font-weight: bold;
+}
+
+/* Small screens like phones */
+@media (max-width: 700px) {
+    .content {
+        width: 88%;
+        padding: 15px 20px;
+    }
+
+    h1 {
+        font-size: 32px;
+    }
+}
+}
